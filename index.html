@@ -53,7 +53,7 @@
       <div class="section"><div class="section-head"><h2>Movimientos recientes</h2><button class="btn" onclick="showScreen('movements')">Ver historial</button></div><div id="recentTable"></div></div>
     </section>
 
-    <section class="screen" id="screen-movements"><div class="section-head"><h2>Historial de movimientos</h2><button class="btn primary" onclick="financeQuickSale()">＋ Registrar</button></div><div class="toolbar"><input id="searchMove" placeholder="Buscar concepto, cuenta..." oninput="renderMovements()"><select id="filterType" onchange="renderMovements()"><option value="">Todos los tipos</option><option value="income">Ingresos</option><option value="expense">Gastos negocio</option><option value="personal">Personales</option><option value="transfer">Transferencias</option><option value="owner_withdrawal">Retiro propietario</option><option value="capital">Aporte capital</option></select></div><div id="movementTable"></div></section>
+    <section class="screen" id="screen-movements"><div class="section-head"><h2>Historial de movimientos</h2><button class="btn primary" onclick="openModal('income')">＋ Registrar</button></div><div class="toolbar"><input id="searchMove" placeholder="Buscar concepto, cuenta..." oninput="renderMovements()"><select id="filterType" onchange="renderMovements()"><option value="">Todos los tipos</option><option value="income">Ingresos</option><option value="expense">Gastos negocio</option><option value="personal">Personales</option><option value="transfer">Transferencias</option><option value="owner_withdrawal">Retiro propietario</option><option value="capital">Aporte capital</option></select></div><div id="movementTable"></div></section>
 
     <section class="screen" id="screen-accounts"><div class="section-head"><h2>Cuentas y billeteras</h2><button class="btn primary" onclick="addAccount()">＋ Nueva cuenta</button></div><div class="grid accounts" id="allAccounts"></div></section>
 
@@ -148,7 +148,7 @@
   </div>
 </div>
 <div class="toast hidden" id="toast"></div>
-<script>try{document.getElementById('storageStatus').textContent='● Cargando PASIR V5.0.0…'}catch(e){}</script>
+<script>try{document.getElementById('storageStatus').textContent='● Cargando PASIR V5.0.1…'}catch(e){}</script>
 <script src="./assets/js/app-v5.0.0.js?v=5.0.1"></script>
 </body>
 </html>
