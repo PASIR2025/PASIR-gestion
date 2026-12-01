@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "PASIR Gestión — Escuela PASIR",
-  "short_name": "PASIR",
-  "description": "Sistema integral de gestión de Escuela PASIR: finanzas, proyectos, cursos, metas, ventas, rentabilidad e información comercial.",
+  "name": "PASIR Planner — Escuela PASIR",
+  "short_name": "PASIR Planner",
+  "description": "Agenda y gestión financiera de Escuela PASIR",
   "lang": "es-PE",
   "dir": "ltr",
   "start_url": "./",
@@ -15,7 +15,7 @@
   ],
   "orientation": "any",
   "background_color": "#f4f7fb",
-  "theme_color": "#071b35",
+  "theme_color": "#087f68",
   "categories": [
     "business",
     "finance",
