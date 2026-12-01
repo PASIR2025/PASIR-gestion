@@ -1,12 +1,14 @@
 /* PASIR Gestión V5.0.0 — Service Worker anti-cache obsoleto */
-const PASIR_SW_VERSION='5.0.2';
+const PASIR_SW_VERSION='5.0.3';
 const SHELL_CACHE=`pasir-shell-v${PASIR_SW_VERSION}`;
 const DURABLE_PREFIX='pasir-durable-';
 const CORE=[
   './index.html?v=5.0.0',
+  './planner/',
+  './planner/index.html',
   './manifest.webmanifest?v=5.0.0',
   './assets/css/styles.css?v=5.0.0',
-  './assets/js/app-v5.0.0.js?v=5.0.2',
+  './assets/js/app-v5.0.0.js?v=5.0.3',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
@@ -51,7 +53,7 @@ async function networkFirst(request,event){
     const cached=await cache.match(request);
     if(cached)return cached;
     if(request.mode==='navigate'){
-      const shell=await cache.match('./index.html?v=5.0.0');
+      const shell=await cache.match(new URL(request.url).pathname.includes('/planner/')?'./planner/index.html':'./index.html?v=5.0.0');
       if(shell)return shell;
     }
     return Response.error();
