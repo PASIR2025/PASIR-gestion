@@ -1,5 +1,5 @@
 /* PASIR Gestión V5.0.0 — Service Worker anti-cache obsoleto */
-const PASIR_SW_VERSION='5.0.0';
+const PASIR_SW_VERSION='5.0.0-finanzas-1';
 const SHELL_CACHE=`pasir-shell-v${PASIR_SW_VERSION}`;
 const DURABLE_PREFIX='pasir-durable-';
 const CORE=[

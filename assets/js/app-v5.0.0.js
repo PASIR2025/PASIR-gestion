@@ -616,3 +616,73 @@ if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',bo
 
 window.__PASIR_SYNC_TEST__={version:PASIR_VERSION,v500TxFingerprint,v500MergeCollection,canDeleteMovement};
 
+
+
+/* PASIR: registro ágil y gastos separados; sin cambios de esquema */
+let quickFinancePeriod='month';
+function financeRange(mode){
+ const now=new Date(), parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+ const p=Object.fromEntries(parts.map(x=>[x.type,x.value])), day=p.year+'-'+p.month+'-'+p.day;
+ const dt=new Date(day+'T12:00:00Z'), shift=n=>{const d=new Date(dt);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+ if(mode==='today')return {start:day,end:day};
+ if(mode==='week')return {start:shift(-((dt.getUTCDay()+6)%7)),end:shift(6-((dt.getUTCDay()+6)%7))};
+ if(mode==='month')return {start:day.slice(0,7)+'-01',end:new Date(Date.UTC(+p.year,+p.month,0)).toISOString().slice(0,10)};
+ if(mode==='year')return {start:p.year+'-01-01',end:p.year+'-12-31'};
+ return {};
+}
+function financeMeta(t){
+ const m=String(t.notes||'').match(/^\[PASIR venta: unidades=(\d+); origen=([^\]\n]+)\]/);
+ return {units:m?Number(m[1]):null,source:m?m[2]:'Sin identificar'};
+}
+function financeQuickSale(){
+ if(!hasPermission('create_sales'))return toast('Sin permiso para registrar ventas');
+ openModal('income');
+ const body=document.getElementById('modalBody');if(!body)return;
+ const products=state.courses.map((c,i)=>'<button type="button" class="btn" onclick="financePickProduct('+i+')">'+esc(c.name)+'</button>').join(' ');
+ const acc=state.accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+' · '+esc(a.currency)+'</option>').join('');
+ const date=financeRange('today').start;
+ body.innerHTML='<div class="section"><h3>Venta rápida</h3><div class="quick" style="display:flex;flex-wrap:wrap;gap:8px">'+products+'</div></div><div class="form-grid"><div class="field"><label>Producto / curso</label><select id="mCourse" onchange="financePickProduct(this.selectedIndex-1)"><option value="">Otro ingreso / producto</option>'+state.courses.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></div><div class="field"><label>Concepto (opcional)</label><input id="mConcept" placeholder="Nombre del producto si no está en catálogo"></div><div class="field"><label>Precio unitario</label><input id="fqPrice" type="number" min="0.01" step="0.01" inputmode="decimal" oninput="financeQuickTotal()"></div><div class="field"><label>Unidades</label><input id="fqQty" type="number" min="1" max="100000" step="1" value="1" oninput="financeQuickTotal()"></div><div class="field"><label>Cuenta de cobro</label><select id="mAccount" onchange="financeQuickCurrency()">'+acc+'</select></div><div class="field"><label>Moneda de la cuenta</label><input id="mCurrency" readonly></div><div class="field"><label>Origen</label><select id="fqSource"><option>Sin identificar</option><option>LIVE TikTok</option><option>LIVE Facebook</option><option>LIVE YouTube</option><option>Video TikTok</option><option>Video Facebook</option><option>Video YouTube</option><option>Google Play</option><option>Microsoft Store</option><option>WhatsApp</option><option>Página web</option><option>Otro</option></select></div><div class="field"><label>Medio de pago</label><select id="mPayment"><option>Yape</option><option>Plin</option><option>Transferencia bancaria</option><option>Google Play</option><option>PayPal</option><option>Efectivo</option><option>Otro</option></select></div><div class="field"><label>Fecha</label><input id="mDate" type="date" value="'+date+'"></div><div class="field"><label>Hora</label><input id="mTime" type="time" value="'+new Intl.DateTimeFormat('en-GB',{timeZone:'America/Lima',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())+'"></div><div class="field span-2"><label>Notas (opcional)</label><textarea id="mNotes"></textarea></div><input id="mCategory" type="hidden" value="Otros ingresos"><input id="mAmount" type="hidden"></div><div class="card stat"><div class="label">Total a registrar</div><div class="value" id="fqTotal">—</div></div><button type="button" class="btn" onclick="openModal(\'income\')">Formulario completo</button>';
+ financeQuickCurrency();document.getElementById('fqPrice').focus();
+}
+function financePickProduct(i){const c=state.courses[i],sel=document.getElementById('mCourse');if(!sel)return;sel.selectedIndex=c?i+1:0;const a=state.accounts.find(x=>x.id===document.getElementById('mAccount').value);document.getElementById('fqPrice').value=c&&hasPermission('view_prices')&&a?.currency==='PEN'?Number(c.promo>0?c.promo:c.price)||'':'';financeQuickTotal()}
+function financeQuickCurrency(){const a=state.accounts.find(x=>x.id===document.getElementById('mAccount')?.value);const c=document.getElementById('mCurrency');if(c){const next=a?.currency||'PEN';if(c.value&&c.value!==next)document.getElementById('fqPrice').value='';c.value=next}financeQuickTotal()}
+function financeQuickTotal(){const p=Number(document.getElementById('fqPrice')?.value),q=Number(document.getElementById('fqQty')?.value),a=document.getElementById('mAmount'),t=document.getElementById('fqTotal');if(!a||!t)return;const total=Number.isFinite(p)&&p>0&&Number.isInteger(q)&&q>0&&q<=100000?Math.round(p*q*100)/100:0;a.value=total;t.textContent=fmt(total,document.getElementById('mCurrency').value)}
+const financeOriginalSave=saveMovement;
+let financeSaving=false;
+saveMovement=async function(){
+ if(financeSaving)return;
+ const q=document.getElementById('fqQty');
+ if(q){financeQuickTotal();if(!Number(document.getElementById('mAmount').value))return toast('Revisa precio y cantidad');if(!document.getElementById('mDate').value)return toast('Selecciona la fecha');if(!document.getElementById('mCourse').value&&!document.getElementById('mConcept').value.trim())return toast('Indica el producto o concepto');const n=document.getElementById('mNotes');n.value='[PASIR venta: unidades='+Number(q.value)+'; origen='+document.getElementById('fqSource').value+']\n'+n.value.replace(/^\[PASIR venta:[^\n]*\]\n?/,'')}
+ financeSaving=true;const btn=document.getElementById('movementSaveBtn');if(btn)btn.disabled=true;
+ try{await financeOriginalSave()}finally{financeSaving=false;if(btn)btn.disabled=false}
+};
+function financeFilter(type){const f=document.getElementById('filterType');if(f){f.value=type;renderMovements()}}
+const financeOriginalMovements=renderMovements;
+renderMovements=function(){
+ financeOriginalMovements();
+ if(isRestrictedRole()){document.getElementById('financeMovementPanel')?.remove();return;}
+ const table=document.getElementById('movementTable'),f=document.getElementById('filterType');if(!table||!f)return;
+ let panel=document.getElementById('financeMovementPanel');
+ if(!panel){panel=document.createElement('div');panel.id='financeMovementPanel';panel.style.margin='12px 0';table.before(panel)}
+ const r=financeRange(quickFinancePeriod),all=state.transactions.filter(t=>txInRange(t,r)),sum=type=>all.filter(t=>t.type===type).reduce((v,t)=>v+toPen(t.amount,t.currency),0);
+ const tabs=[['','Todos'],['income','Ingresos'],['expense','Gastos del negocio'],['personal','Gastos personales'],['owner_withdrawal','Retiros'],['transfer','Transferencias'],['capital','Capital']];
+ panel.innerHTML='<div class="quick" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'+tabs.map(([v,l])=>'<button class="btn '+(f.value===v?'primary':'')+'" onclick="financeFilter(\''+v+'\')">'+l+'</button>').join('')+'</div><div class="quick" style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn good" onclick="financeQuickSale()">＋ Venta rápida</button><button class="btn" onclick="openModal(\'expense\')">＋ Gasto negocio</button><button class="btn" onclick="openModal(\'personal\')">＋ Gasto personal</button><select aria-label="Periodo" onchange="quickFinancePeriod=this.value;renderMovements()">'+[['today','Hoy'],['week','Esta semana'],['month','Este mes'],['year','Este año'],['all','Todo']].map(([v,l])=>'<option value="'+v+'" '+(quickFinancePeriod===v?'selected':'')+'>'+l+'</option>').join('')+'</select></div><div class="grid stats" style="margin:12px 0">'+[['Ingresos',sum('income')],['Gastos negocio',sum('expense')],['Gastos personales',sum('personal')],['Retiros',sum('owner_withdrawal')],['Utilidad operativa',sum('income')-sum('expense')]].map(([l,v])=>'<div class="card stat"><div class="label">'+l+'</div><div class="value">'+fmt(v)+'</div></div>').join('')+'</div>';
+ if(['expense','personal'].includes(f.value)){
+ const buckets=new Map();all.filter(t=>t.type===f.value).forEach(t=>{const k=t.category||'Sin categoría';buckets.set(k,(buckets.get(k)||0)+toPen(t.amount,t.currency))});
+ panel.insertAdjacentHTML('beforeend','<div class="card section"><h3>Distribución por categoría</h3>'+([...buckets].sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div class="stage-row"><span>'+esc(k)+'</span><strong>'+fmt(v)+'</strong></div>').join('')||'<p class="muted">Sin gastos en este periodo.</p>')+'</div>');
+ }
+ const q=(document.getElementById('searchMove')?.value||'').toLowerCase();
+ const list=all.filter(t=>(!f.value||t.type===f.value)&&(!q||[t.concept,t.category,t.course,t.notes,accountName(t.account),accountName(t.from),accountName(t.to)].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||String(b.time||'').localeCompare(String(a.time||'')));
+ table.innerHTML=list.length?txRows(list):'<div class="empty">Sin movimientos en este periodo y categoría.</div>';
+};
+const financeOriginalSales=renderSales;
+renderSales=function(){
+ financeOriginalSales();if(isRestrictedRole())return;
+ const el=document.getElementById('salesContent');if(!el)return;
+ const r=getSalesRange(salesPeriodMode),cid=document.getElementById('salesCourse')?.value||'',aid=document.getElementById('salesAccount')?.value||'',q=(document.getElementById('salesSearch')?.value||'').toLowerCase(),name=state.courses.find(c=>c.id===cid)?.name;
+ const tx=state.transactions.filter(t=>t.type==='income'&&txInRange(t,r)&&(!cid||t.courseId===cid||t.course===name)&&(!aid||t.account===aid)&&(!q||[t.customer,t.course,t.concept,t.category,accountName(t.account)].join(' ').toLowerCase().includes(q)));
+ const groups=key=>{const map=new Map();tx.forEach(t=>{const k=key(t),v=map.get(k)||{amount:0,count:0,units:0,unknown:0},m=financeMeta(t);v.amount+=toPen(t.amount,t.currency);v.count++;if(m.units===null)v.unknown++;else v.units+=m.units;map.set(k,v)});return [...map].sort((a,b)=>b[1].amount-a[1].amount)};
+ const rows=g=>g.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+v.count+'</td><td>'+v.units+(v.unknown?' + s/d':'')+'</td><td>'+fmt(v.amount)+'</td></tr>').join('');
+ const ranking=(title,g)=>'<div class="card section"><h3>'+title+'</h3><div class="table-wrap"><table class="table"><thead><tr><th>Nombre</th><th>Registros</th><th>Unidades conocidas</th><th>Ingresos</th></tr></thead><tbody>'+rows(g)+'</tbody></table></div></div>';
+ el.insertAdjacentHTML('afterbegin','<div class="quick" style="margin:12px 0">'+(hasPermission('create_sales')?'<button class="btn primary" onclick="financeQuickSale()">＋ Venta rápida</button>':'')+'</div>'+ranking('Ingresos por producto',groups(t=>t.course||t.concept||'Sin identificar'))+ranking('Productos por unidades conocidas',groups(t=>t.course||t.concept||'Sin identificar').sort((a,b)=>b[1].units-a[1].units))+ranking('Ingresos por origen',groups(t=>financeMeta(t).source))+'<p class="muted">s/d: registros antiguos sin cantidad explícita. No se supone que cada movimiento sea una unidad.</p>');
+};
