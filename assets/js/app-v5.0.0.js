@@ -645,7 +645,7 @@ function financeQuickSale(){
  financeQuickCurrency();document.getElementById('fqPrice').focus();
 }
 function financePickProduct(i){const c=state.courses[i],sel=document.getElementById('mCourse');if(!sel)return;sel.selectedIndex=c?i+1:0;const a=state.accounts.find(x=>x.id===document.getElementById('mAccount').value);document.getElementById('fqPrice').value=c&&hasPermission('view_prices')&&a?.currency==='PEN'?Number(c.promo>0?c.promo:c.price)||'':'';financeQuickTotal()}
-function financeQuickCurrency(){const a=state.accounts.find(x=>x.id===document.getElementById('mAccount')?.value);const c=document.getElementById('mCurrency');if(c)c.value=a?.currency||'PEN';financeQuickTotal()}
+function financeQuickCurrency(){const a=state.accounts.find(x=>x.id===document.getElementById('mAccount')?.value);const c=document.getElementById('mCurrency');if(c){const next=a?.currency||'PEN';if(c.value&&c.value!==next)document.getElementById('fqPrice').value='';c.value=next}financeQuickTotal()}
 function financeQuickTotal(){const p=Number(document.getElementById('fqPrice')?.value),q=Number(document.getElementById('fqQty')?.value),a=document.getElementById('mAmount'),t=document.getElementById('fqTotal');if(!a||!t)return;const total=Number.isFinite(p)&&p>0&&Number.isInteger(q)&&q>0&&q<=100000?Math.round(p*q*100)/100:0;a.value=total;t.textContent=fmt(total,document.getElementById('mCurrency').value)}
 const financeOriginalSave=saveMovement;
 let financeSaving=false;
@@ -660,13 +660,17 @@ function financeFilter(type){const f=document.getElementById('filterType');if(f)
 const financeOriginalMovements=renderMovements;
 renderMovements=function(){
  financeOriginalMovements();
- if(isRestrictedRole())return;
+ if(isRestrictedRole()){document.getElementById('financeMovementPanel')?.remove();return;}
  const table=document.getElementById('movementTable'),f=document.getElementById('filterType');if(!table||!f)return;
  let panel=document.getElementById('financeMovementPanel');
  if(!panel){panel=document.createElement('div');panel.id='financeMovementPanel';panel.style.margin='12px 0';table.before(panel)}
  const r=financeRange(quickFinancePeriod),all=state.transactions.filter(t=>txInRange(t,r)),sum=type=>all.filter(t=>t.type===type).reduce((v,t)=>v+toPen(t.amount,t.currency),0);
  const tabs=[['','Todos'],['income','Ingresos'],['expense','Gastos del negocio'],['personal','Gastos personales'],['owner_withdrawal','Retiros'],['transfer','Transferencias'],['capital','Capital']];
  panel.innerHTML='<div class="quick" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'+tabs.map(([v,l])=>'<button class="btn '+(f.value===v?'primary':'')+'" onclick="financeFilter(\''+v+'\')">'+l+'</button>').join('')+'</div><div class="quick" style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn good" onclick="financeQuickSale()">＋ Venta rápida</button><button class="btn" onclick="openModal(\'expense\')">＋ Gasto negocio</button><button class="btn" onclick="openModal(\'personal\')">＋ Gasto personal</button><select aria-label="Periodo" onchange="quickFinancePeriod=this.value;renderMovements()">'+[['today','Hoy'],['week','Esta semana'],['month','Este mes'],['year','Este año'],['all','Todo']].map(([v,l])=>'<option value="'+v+'" '+(quickFinancePeriod===v?'selected':'')+'>'+l+'</option>').join('')+'</select></div><div class="grid stats" style="margin:12px 0">'+[['Ingresos',sum('income')],['Gastos negocio',sum('expense')],['Gastos personales',sum('personal')],['Retiros',sum('owner_withdrawal')],['Utilidad operativa',sum('income')-sum('expense')]].map(([l,v])=>'<div class="card stat"><div class="label">'+l+'</div><div class="value">'+fmt(v)+'</div></div>').join('')+'</div>';
+ if(['expense','personal'].includes(f.value)){
+ const buckets=new Map();all.filter(t=>t.type===f.value).forEach(t=>{const k=t.category||'Sin categoría';buckets.set(k,(buckets.get(k)||0)+toPen(t.amount,t.currency))});
+ panel.insertAdjacentHTML('beforeend','<div class="card section"><h3>Distribución por categoría</h3>'+([...buckets].sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div class="stage-row"><span>'+esc(k)+'</span><strong>'+fmt(v)+'</strong></div>').join('')||'<p class="muted">Sin gastos en este periodo.</p>')+'</div>');
+ }
  const q=(document.getElementById('searchMove')?.value||'').toLowerCase();
  const list=all.filter(t=>(!f.value||t.type===f.value)&&(!q||[t.concept,t.category,t.course,t.notes,accountName(t.account),accountName(t.from),accountName(t.to)].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||String(b.time||'').localeCompare(String(a.time||'')));
  table.innerHTML=list.length?txRows(list):'<div class="empty">Sin movimientos en este periodo y categoría.</div>';
