@@ -29,7 +29,7 @@ self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const keys=await caches.keys();
     await Promise.all(keys
-      .filter(name=>name!==SHELL_CACHE&&!name.startsWith(DURABLE_PREFIX))
+      .filter(name=>name.startsWith('pasir-shell-')&&name!==SHELL_CACHE&&!name.startsWith(DURABLE_PREFIX))
       .map(name=>caches.delete(name)));
     if(self.registration.navigationPreload) {
       try{await self.registration.navigationPreload.enable()}catch(e){}
