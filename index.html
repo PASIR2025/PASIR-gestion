@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="./assets/css/styles.css?v=5.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-</head>
+<style>.sales-filter-panel:not(.finance-expanded) .finance-advanced{display:none}#financeMovementPanel select{min-height:40px}#financeMovementPanel .quick button,#financeSalesPeriods button{min-height:40px}</style></head>
 <body>
 <noscript><div style="padding:16px;background:#fee2e2;color:#7f1d1d;font-family:Arial,sans-serif">PASIR Gestión necesita JavaScript habilitado para funcionar.</div></noscript>
 <div class="app">
@@ -25,7 +25,7 @@
   <div class="side-footer">ESCUELA PASIR<br><span id="currentUserLabel">Propietario local</span><br><span id="currentRoleLabel" class="role-chip" style="margin-top:7px">PROPIETARIO</span><br><br><span id="storageStatus">● PWA · Datos locales activos · V5.0.0</span></div>
 </aside>
 <main class="main">
-  <header class="top"><div style="display:flex;gap:10px;align-items:center"><button class="btn mobile-menu" onclick="toggleSide()">☰</button><div class="title" id="pageTitle">Dashboard PASIR</div></div><div class="top-actions"><div id="financeTopActions" class="top-context-actions hidden"><button class="btn hide-mobile" onclick="openModal('transfer')">↔ Transferir</button><button class="btn primary" onclick="openModal('income')">＋ Nuevo movimiento</button></div><button class="btn" id="cloudStatusBtn" onclick="openCloudPanel()" title="Nube, usuario y sincronización">☁ Local</button><button class="btn hidden" id="installAppBtn" onclick="installPWA()" title="Instalar PASIR en este dispositivo">⬇ Instalar app</button><button class="btn icon-btn" id="themeBtn" onclick="toggleTheme()" title="Cambiar tema">◐</button></div></header>
+  <header class="top"><div style="display:flex;gap:10px;align-items:center"><button class="btn mobile-menu" onclick="toggleSide()">☰</button><div class="title" id="pageTitle">Dashboard PASIR</div></div><div class="top-actions"><div id="financeTopActions" class="top-context-actions hidden"><button class="btn hide-mobile" onclick="openModal('transfer')">↔ Transferir</button><button class="btn primary" onclick="financeQuickSale()">＋ Venta rápida</button></div><button class="btn" id="cloudStatusBtn" onclick="openCloudPanel()" title="Nube, usuario y sincronización">☁ Local</button><button class="btn hidden" id="installAppBtn" onclick="installPWA()" title="Instalar PASIR en este dispositivo">⬇ Instalar app</button><button class="btn icon-btn" id="themeBtn" onclick="toggleTheme()" title="Cambiar tema">◐</button></div></header>
   <div class="content">
 
 
@@ -53,7 +53,7 @@
       <div class="section"><div class="section-head"><h2>Movimientos recientes</h2><button class="btn" onclick="showScreen('movements')">Ver historial</button></div><div id="recentTable"></div></div>
     </section>
 
-    <section class="screen" id="screen-movements"><div class="section-head"><h2>Historial de movimientos</h2><button class="btn primary" onclick="openModal('income')">＋ Registrar</button></div><div class="toolbar"><input id="searchMove" placeholder="Buscar concepto, cuenta..." oninput="renderMovements()"><select id="filterType" onchange="renderMovements()"><option value="">Todos los tipos</option><option value="income">Ingresos</option><option value="expense">Gastos negocio</option><option value="personal">Personales</option><option value="transfer">Transferencias</option><option value="owner_withdrawal">Retiro propietario</option><option value="capital">Aporte capital</option></select></div><div id="movementTable"></div></section>
+    <section class="screen" id="screen-movements"><div class="section-head"><h2>Historial de movimientos</h2><button class="btn primary" onclick="financeQuickSale()">＋ Registrar</button></div><div class="toolbar"><input id="searchMove" placeholder="Buscar concepto, cuenta..." oninput="renderMovements()"><select id="filterType" onchange="renderMovements()"><option value="">Todos los tipos</option><option value="income">Ingresos</option><option value="expense">Gastos negocio</option><option value="personal">Personales</option><option value="transfer">Transferencias</option><option value="owner_withdrawal">Retiro propietario</option><option value="capital">Aporte capital</option></select></div><div id="movementTable"></div></section>
 
     <section class="screen" id="screen-accounts"><div class="section-head"><h2>Cuentas y billeteras</h2><button class="btn primary" onclick="addAccount()">＋ Nueva cuenta</button></div><div class="grid accounts" id="allAccounts"></div></section>
 
@@ -100,15 +100,15 @@
     <section class="screen" id="screen-payables"><div class="section-head"><div><h2>Por pagar</h2><div class="muted" style="font-size:12px;margin-top:4px">Compromisos futuros, proveedores y vencimientos.</div></div><button class="btn primary" onclick="addPayable()">＋ Registrar</button></div><div id="payablesContent"></div></section>
 
     <section class="screen" id="screen-sales">
-      <div class="section-head"><div><h2>Ventas PASIR</h2><div class="muted" style="font-size:12px;margin-top:4px">Filtra por día, semana, mes, año o un rango personalizado y encuentra una venta rápidamente.</div></div><button class="btn primary" onclick="openModal('income')">＋ Nueva venta</button></div>
-      <div class="card sales-filter-panel">
+      <div class="section-head"><div><h2>Ventas PASIR</h2><div class="muted" style="font-size:12px;margin-top:4px">Filtra por día, semana, mes, año o un rango personalizado y encuentra una venta rápidamente.</div></div><button class="btn primary" onclick="financeQuickSale()">＋ Venta rápida</button></div>
+      <div class="card sales-filter-panel"><button type="button" class="btn sm" onclick="this.closest('.sales-filter-panel').classList.toggle('finance-expanded')">Filtros adicionales</button>
         <div class="sales-filter-grid">
           <div class="field"><label>Periodo</label><select id="salesPeriod" onchange="salesPeriodChanged()"><option value="today">Hoy</option><option value="week">Esta semana</option><option value="month" selected>Este mes</option><option value="last30">Últimos 30 días</option><option value="last6">Últimos 6 meses</option><option value="year">Este año</option><option value="lastyear">Año anterior</option><option value="all">Todo</option><option value="custom">Personalizado</option></select></div>
           <div class="field sales-custom-date hidden" id="salesFromWrap"><label>Desde</label><input id="salesFrom" type="date" onchange="renderSales()"></div>
           <div class="field sales-custom-date hidden" id="salesToWrap"><label>Hasta</label><input id="salesTo" type="date" onchange="renderSales()"></div>
-          <div class="field"><label>Producto / curso</label><select id="salesCourse" onchange="renderSales()"><option value="">Todos los productos</option></select></div>
-          <div class="field"><label>Cuenta / medio</label><select id="salesAccount" onchange="renderSales()"><option value="">Todas las cuentas</option></select></div>
-          <div class="field sales-search-field"><label>Buscar</label><input id="salesSearch" placeholder="Cliente, curso, concepto..." oninput="renderSales()"></div>
+          <div class="field finance-advanced"><label>Producto / curso</label><select id="salesCourse" onchange="renderSales()"><option value="">Todos los productos</option></select></div>
+          <div class="field finance-advanced"><label>Cuenta / medio</label><select id="salesAccount" onchange="renderSales()"><option value="">Todas las cuentas</option></select></div>
+          <div class="field sales-search-field finance-advanced"><label>Buscar</label><input id="salesSearch" placeholder="Cliente, curso, concepto..." oninput="renderSales()"></div>
         </div>
       </div>
       <div class="grid stats sales-stats" id="salesStats"></div>
@@ -149,6 +149,6 @@
 </div>
 <div class="toast hidden" id="toast"></div>
 <script>try{document.getElementById('storageStatus').textContent='● Cargando PASIR V5.0.0…'}catch(e){}</script>
-<script src="./assets/js/app-v5.0.0.js?v=5.0.0"></script>
+<script src="./assets/js/app-v5.0.0.js?v=5.0.1"></script>
 </body>
 </html>
