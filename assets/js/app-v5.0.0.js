@@ -444,7 +444,7 @@ function viewCommercialProfile(id){
    Supabase = fuente central. Local = caché/offline.
    No existe ningún UPSERT masivo de state.transactions.
    ===================================================================== */
-const PASIR_VERSION='5.0.3';
+const PASIR_VERSION='5.1.0';
 const V500_DURABLE_CACHE='pasir-durable-kv-v500';
 const V500_LEGACY_DURABLE_CACHES=['pasir-durable-kv-v490'];
 const V500_STATE_BACKUP='pasir_state_backup_v500';
@@ -539,7 +539,7 @@ function v500ReconcileManagerData(sharedRow,privateRow){
   const localRates=state.rates||{USD:3.65,USDT:3.65},remoteRates=pr.rates||localRates;const lr=v500Timestamp(localMeta.ratesUpdatedAt),rr=v500Timestamp(remoteMeta.ratesUpdatedAt);merged.rates=(legacyRemote?(localPrefer?localRates:remoteRates):(lr>=rr?localRates:remoteRates));mergedMeta.ratesUpdatedAt=Math.max(lr,rr)||Date.now();
   return {merged,meta:mergedMeta,legacyRemote};
 }
-function v500SharedDataForCloud(meta=v500MgmtMeta()){return{version:PASIR_VERSION,_syncMeta:meta,courses:state.courses,commercialProfiles:state.commercialProfiles,quickReplies:state.quickReplies,goals:state.goals.filter(g=>g.teamVisible!==false).map(g=>({...g,teamProgress:g.kind==='financial'?goalCurrent(g):goalCurrent(g)})),projects:state.projects.filter(p=>p.teamVisible).map(p=>({...p,costs:[]})),paymentMethods:state.accounts.map(a=>({id:a.id,name:a.name,currency:a.currency,type:a.type})),updatedAt:new Date().toISOString()}}
+function v500SharedDataForCloud(meta=v500MgmtMeta()){return{version:PASIR_VERSION,_syncMeta:meta,courses:state.courses,commercialProfiles:state.commercialProfiles,quickReplies:state.quickReplies,goals:state.goals.filter(g=>g.teamVisible!==false).map(g=>({...g,teamProgress:g.kind==='financial'?goalCurrent(g):goalCurrent(g)})),projects:state.projects.filter(p=>p.teamVisible).map(p=>({...p,costs:[]})),paymentMethods:state.accounts.map(a=>({id:a.id,name:a.name,currency:a.currency,type:a.type})),rates:{USD:fxRate('USD'),USDT:fxRate('USDT')},updatedAt:new Date().toISOString()}}
 function v500PrivateDataForCloud(meta=v500MgmtMeta()){return{version:PASIR_VERSION,_syncMeta:meta,rates:state.rates,accounts:state.accounts.map(a=>({...a,openingBalance:Number(a.balance||0)-accountTxDelta(a.id)})),receivables:state.receivables,payables:state.payables,budgets:state.budgets,goals:state.goals,projects:state.projects,updatedAt:new Date().toISOString()}}
 function dbTx(t){return{id:String(t.id),workspace_id:cloud.workspace.id,tx_date:t.date,tx_time:t.time||null,type:t.type,amount:Number(t.amount||0),currency:t.currency||'PEN',account_id:t.account||null,from_account_id:t.from||null,to_account_id:t.to||null,category:t.category||'',concept:t.concept||'',notes:t.notes||'',course_id:t.courseId||null,course_name:t.course||'',customer:t.customer||'',payment_method:t.paymentMethod||'',operation_number:t.operation||'',created_by:t.createdBy&&t.createdBy!=='local-owner'?t.createdBy:cloud.user.id,created_by_name:t.createdByName||currentUserName(),updated_by:cloud.user.id}}
 function fromDbTx(t){return{id:String(t.id),date:t.tx_date,time:(t.tx_time||'').slice(0,5),type:t.type,amount:Number(t.amount||0),currency:t.currency,account:t.account_id,from:t.from_account_id,to:t.to_account_id,category:t.category,concept:t.concept,notes:t.notes,courseId:t.course_id,course:t.course_name,customer:t.customer,paymentMethod:t.payment_method,operation:t.operation_number,createdBy:t.created_by,createdByName:t.created_by_name||'Usuario',createdAt:t.created_at}}
@@ -566,7 +566,7 @@ async function v500PullInner(){
   if(!cloud.ready||!cloud.client)return false;cloud.syncing=true;
   try{await v500FetchRemoteTombstones();const deleted=new Set(Object.keys(v500Tombstones()));const rows=await v500ReadManagementRows();const txRes=await cloud.client.from('pasir_transactions').select('*').eq('workspace_id',cloud.workspace.id).order('tx_date',{ascending:false});if(txRes.error)throw txRes.error;const tx=(txRes.data||[]).filter(r=>r?.id&&!deleted.has(String(r.id))).map(fromDbTx);const shared=rows.sharedRow?.data||{};
     if(isManager()||hasPermission('view_balances')){const rec=v500ReconcileManagerData(rows.sharedRow,rows.privateRow),pr=rec.merged;Object.assign(state,pr);const openingBy=new Map((pr.accounts||[]).map(a=>[String(a.id),Number(a.openingBalance??a.balance??0)-accountTxDelta(a.id,state.transactions||[])]));state.accounts=(pr.accounts||[]).map(a=>({...a,balance:Number(a.openingBalance??openingBy.get(String(a.id))??a.balance??0)+accountTxDelta(a.id,tx)}));v500SetMgmtMeta(rec.meta);state.transactions=tx;v500SaveState(false);v500SetTxBaseline();v500SetBaseline();if(isManager()&&(rec.legacyRemote||v500ManagementDirty))await v500PushManagementOnly()}
-    else{state=normalizeState({rates:{USD:3.65,USDT:3.65},accounts:(shared.paymentMethods||[]).map(a=>({...a,balance:0,hiddenBalance:true})),courses:hasPermission('view_products')?(shared.courses||[]):[],receivables:[],payables:[],budgets:[],goals:hasPermission('view_goals')?(shared.goals||[]):[],projects:hasPermission('view_projects')?(shared.projects||[]):[],commercialProfiles:hasPermission('view_commercial')?(shared.commercialProfiles||[]):[],quickReplies:hasPermission('view_commercial')?(shared.quickReplies||[]):[],transactions:hasPermission('view_own_entries')?tx:[]});ensurePasirState();v500ApplyTombstones();v500SaveState(false)}
+    else{const validRates=['USD','USDT'].every(k=>Number.isFinite(Number(shared.rates?.[k]))&&Number(shared.rates[k])>0);state=normalizeState({_plannerRatesValid:validRates,rates:validRates?{USD:Number(shared.rates.USD),USDT:Number(shared.rates.USDT)}:{USD:3.65,USDT:3.65},accounts:(shared.paymentMethods||[]).map(a=>({...a,balance:0,hiddenBalance:true})),courses:hasPermission('view_products')?(shared.courses||[]):[],receivables:[],payables:[],budgets:[],goals:hasPermission('view_goals')?(shared.goals||[]):[],projects:hasPermission('view_projects')?(shared.projects||[]):[],commercialProfiles:hasPermission('view_commercial')?(shared.commercialProfiles||[]):[],quickReplies:hasPermission('view_commercial')?(shared.quickReplies||[]):[],transactions:hasPermission('view_own_entries')?tx:[]});ensurePasirState();v500ApplyTombstones();v500SaveState(false)}
     cloud.lastSync=new Date();cloud.error=null;return true
   }catch(e){cloud.error=e?.message||String(e);console.warn('PASIR V5 pull',e);return false}finally{cloud.syncing=false;updateConnectionStatus()}
 }
@@ -604,7 +604,7 @@ async function loadCloudContext(){if(!cloud.client||!cloud.user)return;try{let {
 function renderAll(){v500ApplyTombstones();renderAllBase();renderOperatorHome();renderTeam();renderCloudPanels();updateIdentityUI()}
 function updateConnectionStatus(){const el=document.getElementById('storageStatus');if(!el)return;const pending=v500PendingDeletes().length+v500PendingUpserts().length+(v500JsonLocal(V500_CLEAR_PENDING,false)?1:0);if(cloud.ready)el.textContent=navigator.onLine?`● Nube · Sincronización activa · V${PASIR_VERSION}${pending?' · '+pending+' pendiente(s)':''}`:`● Nube · Sin conexión · cambios guardados · V${PASIR_VERSION}`;else if(cloud.configured)el.textContent=`● Nube configurada · V${PASIR_VERSION}`;else el.textContent=navigator.onLine?`● Local · Datos guardados · V${PASIR_VERSION}`:`● Local · Modo sin conexión · V${PASIR_VERSION}`;updateIdentityUI()}
 
-if(location.protocol!=='file:'&&'serviceWorker' in navigator){window.addEventListener('load',async()=>{try{const registration=await navigator.serviceWorker.register('./service-worker.js?v=5.0.3',{scope:'./',updateViaCache:'none'});registration.update().catch(()=>{})}catch(error){console.warn('No se pudo registrar el Service Worker:',error)}})}
+if(location.protocol!=='file:'&&'serviceWorker' in navigator){window.addEventListener('load',async()=>{try{const registration=await navigator.serviceWorker.register('./service-worker.js?v=5.1.0',{scope:'./',updateViaCache:'none'});registration.update().catch(()=>{})}catch(error){console.warn('No se pudo registrar el Service Worker:',error)}})}
 function bootPasirV500(){initCloud().then(()=>{renderNav();renderAll();updateConnectionStatus()}).catch(e=>{cloud.error=e?.message||String(e);renderCloudPanels();updateConnectionStatus()})}
 window.addEventListener('online',()=>{updateConnectionStatus();if(cloud.ready)void syncCloudNow()});
 window.addEventListener('offline',updateConnectionStatus);
@@ -743,6 +743,53 @@ function fxAttach(){
  for(const id of ['mCurrency','mAmount','mFrom','mTo','mAccount']){const e=document.getElementById(id);if(e){e.addEventListener('input',()=>{if(document.getElementById('fqQty'))financeQuickTotal();else fxPreview()});e.addEventListener('change',()=>{if(document.getElementById('fqQty'))financeQuickTotal();else fxPreview()})}}
  fxPreview();
 }
+
+
+/* Motor financiero único de PASIR Planner 4.0. La interfaz no guarda otra copia de ventas. */
+let plannerIdentity='',plannerRatesValid=false;
+const plannerPullBase=v500PullInner;
+v500PullInner=async function(){const ok=await plannerPullBase();if(ok&&cloud.ready&&cloud.user&&cloud.workspace){plannerIdentity=cloud.user.id+'|'+cloud.workspace.id;plannerRatesValid=isManager()||hasPermission('view_balances')||!!state._plannerRatesValid}return ok};
+function plannerReady(){return !!(cloud.ready&&cloud.user&&cloud.workspace&&!localRolePreview&&plannerIdentity===cloud.user.id+'|'+cloud.workspace.id)}
+function plannerTxMeta(t){const n=String(t.notes||'');const m=n.match(/(?:^|\n)\[PASIR LIVE:([^\n]+)\](?:\n|$)/);let live={};try{if(m)live=JSON.parse(m[1])||{}}catch(e){}return live}
+function plannerSafeSnapshot(){
+ const ready=plannerReady(),role=ready?currentRole():'',permissions=ready?currentPermissions():{},manager=ready&&isManager(),balances=ready&&hasPermission('view_balances');
+ const result={ready,configured:cloud.configured,authenticated:!!cloud.user,online:navigator.onLine,syncing:cloud.syncing,role,manager,permissions,user:ready?currentUserName():'',workspace:ready?cloud.workspace.id:'',pending:ready?v500PendingUpserts().length:0,lastSync:ready&&cloud.lastSync?new Date(cloud.lastSync).toISOString():null,error:cloud.error||'',ratesReady:ready&&plannerRatesValid,rates:ready?{USD:fxRate('USD'),USDT:fxRate('USDT')}:null,accounts:[],products:[],transactions:[]};
+ if(!ready)return result;
+ result.accounts=state.accounts.map(a=>({id:a.id,name:a.name,currency:a.currency,type:a.type,...(balances&&!a.hiddenBalance?{balance:Number(a.balance||0)}:{})}));
+ result.products=hasPermission('view_products')?state.courses.map(c=>({id:c.id,name:c.name,category:c.category||'',status:c.status||'',price:hasPermission('view_prices')?Number(c.promo>0?c.promo:c.price)||0:null})):[]; 
+ const queued=new Set(v500PendingUpserts().map(t=>String(t.id)));
+ result.transactions=(manager||hasPermission('view_financial_analysis')?state.transactions:hasPermission('view_own_entries')?state.transactions.filter(t=>String(t.createdBy)===String(cloud.user.id)&&['income','expense'].includes(t.type)):[]).map(t=>{const m=financeMeta(t),f=fxInfo(t),l=plannerTxMeta(t);return {id:String(t.id),date:t.date,time:t.time||'',type:t.type,account:t.account||'',from:t.from||'',to:t.to||'',amount:Number(t.amount||0),currency:t.currency||'PEN',pen:fxPen(t),originalAmount:f?.amount??Number(t.amount||0),originalCurrency:f?.currency||t.currency||'PEN',debit:f?.debit??Number(t.amount||0),credit:f?.credit??Number(t.amount||0),toCurrency:f?.to||state.accounts.find(a=>a.id===t.to)?.currency||t.currency,product:t.course||t.concept||'',productId:t.courseId||'',category:t.category||'',concept:t.concept||'',qty:m.units,source:m.source,liveId:l.id||'',liveTitle:l.title||'',liveFee:Number(l.fee||0),customer:t.customer||'',operation:t.operation||'',payment:t.paymentMethod||'',seller:t.createdByName||'',pending:queued.has(String(t.id))}});
+ return result;
+}
+async function plannerSaveMovement(p){
+ return v500Enqueue(async()=>{
+ if(!plannerReady())throw Error('Conecta tu espacio financiero de Supabase antes de registrar.');
+ if(!p||!/^[-\w]{8,100}$/.test(String(p.id||'')))throw Error('Identificador inválido.');
+ const id='p4-'+p.id, existing=state.transactions.find(t=>String(t.id)===id||p.legacyId&&t.operation==='planner:'+p.legacyId);
+ if(existing)return {id:existing.id,synced:!v500PendingUpserts().some(t=>String(t.id)===String(existing.id)),existing:true};
+ if(v500IsDeleted(id))throw Error('Este identificador pertenece a un movimiento eliminado.');
+ const type=String(p.type),currency=String(p.currency),amount=Number(p.amount),qty=Number(p.qty||1),date=String(p.date||'');
+ if(!['income','expense','personal','transfer','owner_withdrawal','capital'].includes(type)||!['PEN','USD','USDT'].includes(currency)||!Number.isFinite(amount)||amount<=0||amount>1e9||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z')))throw Error('Revisa el importe, moneda y fecha.');
+ if(type==='income'&&!hasPermission('create_sales')||type==='expense'&&!hasPermission('create_expenses')||!['income','expense'].includes(type)&&!isManager())throw Error('No tienes permiso para esta operación.');
+ const transfer=type==='transfer',a=state.accounts.find(x=>x.id===(transfer?p.from:p.account)),b=transfer?state.accounts.find(x=>x.id===p.to):a;
+ if(!a||!b||transfer&&a.id===b.id)throw Error('Selecciona cuentas válidas y distintas.');
+ if((currency!==a.currency||currency!==b.currency)&&!plannerRatesValid)throw Error('El administrador debe sincronizar los tipos de cambio antes de convertir.');
+ const fx=fxSnapshot(amount,currency,a.currency,b.currency);if(!fx)throw Error('Tipo de cambio o importe no válido.');
+ const category=String(p.category||txLabel({type})).slice(0,120),concept=String(p.concept||'').trim().slice(0,250),c=state.courses.find(x=>x.id===p.productId);
+ if(type==='income'&&(!Number.isInteger(qty)||qty<1||qty>100000||!c&&!concept))throw Error('Selecciona un producto o escribe el concepto y una cantidad válida.');
+ const source=String(p.source||'Sin identificar').replace(/[\]\r\n]/g,'').slice(0,100),note=String(p.notes||'').replace(/\[PASIR (?:FX|LIVE|venta):/gi,'[Nota:').slice(0,1500);
+ let notes=type==='income'?'[PASIR venta: unidades='+qty+'; origen='+source+']\n'+note:note;
+ if(type==='income'&&p.liveId){notes+='\n[PASIR LIVE:'+JSON.stringify({id:String(p.liveId).slice(0,100),title:String(p.liveTitle||'').slice(0,200),fee:0})+']'}
+ const operation=p.legacyId?'planner:'+String(p.legacyId).slice(0,100):'planner-v4:'+p.id;
+ if(p.legacyId){if(!navigator.onLine)throw Error('La revisión de ventas antiguas requiere conexión.');const check=await cloud.client.from('pasir_transactions').select('id').eq('workspace_id',cloud.workspace.id).eq('operation_number',operation).limit(1);if(check.error)throw Error('No se pudo comprobar la venta antigua.');if(check.data?.length){await plannerPullBase();return {id:check.data[0].id,synced:true,existing:true}}}
+ const tx={id,date,time:String(p.time||'').slice(0,5),type,amount:transfer?fx.debit:fx.credit,currency:a.currency,category:transfer?'Transferencia':category,concept:concept||(c?'Venta — '+c.name:txLabel({type})),notes:fxNote(notes,fx),operation,createdBy:currentUserId(),createdByName:currentUserName(),createdAt:new Date().toISOString()};
+ if(transfer){tx.from=a.id;tx.to=b.id;if(hasPermission('view_balances')){a.balance=fxRound(Number(a.balance||0)-fx.debit);b.balance=fxRound(Number(b.balance||0)+fx.credit)}}else{tx.account=a.id;if(hasPermission('view_balances'))a.balance=fxRound(Number(a.balance||0)+(['income','capital'].includes(type)?1:-1)*fx.credit);if(type==='income'){tx.courseId=c?.id||null;tx.course=c?.name||concept;tx.customer=String(p.customer||'').slice(0,150);tx.paymentMethod=String(p.payment||a.name).slice(0,100)}}
+ state.transactions.unshift(tx);v500QueueUpsert(tx);v500SaveState(false);v500SetTxBaseline();renderAll();
+ const synced=await cloudUpsertTransaction(tx);return {id:tx.id,synced};
+ });
+}
+async function plannerSync(){if(!cloud.ready)return false;await syncCloudNow();return plannerReady()&&!cloud.error}
+window.PASIRFinance={snapshot:plannerSafeSnapshot,save:plannerSaveMovement,sync:plannerSync,open:function(id){if(id==='cloud'){openCloudPanel();return}if(id==='account'){if(isManager())openAccountForm();return}if(id==='product'){if(isManager())showScreen('courses');return}if(allowedScreen(id))showScreen(id)},remove:async function(id){if(!plannerReady())throw Error('Conecta Supabase.');const t=state.transactions.find(x=>String(x.id)===String(id));if(!t||!canDeleteMovement(t))throw Error('Sin permiso.');await deleteTx(id);return !state.transactions.some(x=>String(x.id)===String(id))}};
 
 (function(){const h=new Date().getHours();document.getElementById('greeting').textContent=(h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches')+' 👋';document.documentElement.setAttribute('data-theme',localStorage.getItem('pasir_theme')||'light');v500SetBaseline();renderNav();renderAll();if(localRolePreview)showScreen('operator-home');updateTopActions(document.querySelector('.screen.active')?.id.replace('screen-','')||'summary')})();
 
