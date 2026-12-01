@@ -15,7 +15,27 @@
 <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="./assets/css/styles.css?v=5.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>.sales-filter-panel:not(.finance-expanded) .finance-advanced{display:none}#financeMovementPanel select{min-height:40px}#financeMovementPanel .quick button,#financeSalesPeriods button{min-height:40px}.fq-compact:not(.fq-expanded) .fq-extra{display:none}</style></head>
+<style>.sales-filter-panel:not(.finance-expanded) .finance-advanced{display:none}#financeMovementPanel select{min-height:40px}#financeMovementPanel .quick button,#financeSalesPeriods button{min-height:40px}.fq-compact:not(.fq-expanded) .fq-extra{display:none}</style><style>
+#modalBody.fq-compact{padding:20px;background:var(--bg)}
+.fq-compact .fq-products{margin:0 0 16px;padding:16px;border:1px solid var(--line, #dce4e8);border-radius:16px;background:var(--card,transparent)}
+.fq-compact .fq-products .quick{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px!important}
+.fq-compact .fq-product{min-height:64px;white-space:normal;text-align:center;border-radius:12px;font-weight:700}
+.fq-compact .form-grid{gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fq-compact .field{min-width:0}.fq-compact .field label{font-weight:700;font-size:13px;margin-bottom:6px}
+.fq-compact .field input,.fq-compact .field select{width:100%;min-height:44px;border-radius:10px}
+.fq-compact .field .quick{display:flex;flex-wrap:wrap;gap:6px}
+.fq-compact .field .quick button{min-height:40px;border-radius:10px}
+.fq-compact .fq-native{display:none}
+.fq-compact .fq-secondary-select{font-size:12px;min-height:34px!important;opacity:.85}
+.fq-compact .fq-product-select{grid-column:1/-1}
+.fq-compact .fq-concept[hidden]{display:none!important}
+.fq-compact .card.stat{margin:16px 0;padding:18px;border-radius:16px;border:1px solid var(--line,#dce4e8)}
+.fq-compact #fqTotal{font-size:30px;font-weight:800;color:var(--accent)}
+#financeMovementPanel .quick,#financeSalesPeriods{gap:8px}
+#financeMovementPanel .grid.stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#financeMovementPanel .card.stat{border-radius:14px}
+@media(max-width:560px){#modalBody.fq-compact{padding:12px}.fq-compact .form-grid{grid-template-columns:1fr}.fq-compact .fq-products .quick{grid-template-columns:repeat(2,minmax(0,1fr))}#financeMovementPanel .grid.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head>
 <body>
 <noscript><div style="padding:16px;background:#fee2e2;color:#7f1d1d;font-family:Arial,sans-serif">PASIR Gestión necesita JavaScript habilitado para funcionar.</div></noscript>
 <div class="app">
@@ -148,7 +168,7 @@
   </div>
 </div>
 <div class="toast hidden" id="toast"></div>
-<script>try{document.getElementById('storageStatus').textContent='● Cargando PASIR V5.0.1…'}catch(e){}</script>
-<script src="./assets/js/app-v5.0.0.js?v=5.0.1"></script>
+<script>try{document.getElementById('storageStatus').textContent='● Cargando PASIR V5.0.2…'}catch(e){}</script>
+<script src="./assets/js/app-v5.0.0.js?v=5.0.2"></script>
 </body>
 </html>
