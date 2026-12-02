@@ -1,15 +1,12 @@
 /* PASIR Gestión V5.0.0 — Service Worker anti-cache obsoleto */
-const PASIR_SW_VERSION='5.1.0';
+const PASIR_SW_VERSION='5.0.4';
 const SHELL_CACHE=`pasir-shell-v${PASIR_SW_VERSION}`;
 const DURABLE_PREFIX='pasir-durable-';
 const CORE=[
-  './index.html',
-  './finance-engine.html',
-  './planner/',
-  './planner/index.html',
-  './manifest.webmanifest?v=5.1.0',
+  './index.html?v=5.0.0',
+  './manifest.webmanifest?v=5.0.0',
   './assets/css/styles.css?v=5.0.0',
-  './assets/js/app-v5.0.0.js?v=5.1.0',
+  './assets/js/app-v5.0.0.js?v=5.0.4',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
@@ -54,7 +51,7 @@ async function networkFirst(request,event){
     const cached=await cache.match(request);
     if(cached)return cached;
     if(request.mode==='navigate'){
-      const path=new URL(request.url).pathname;const shell=await cache.match(path.includes('/planner/')?'./planner/index.html':path.endsWith('/finance-engine.html')?'./finance-engine.html':'./index.html');
+      const shell=await cache.match('./index.html?v=5.0.0');
       if(shell)return shell;
     }
     return Response.error();
@@ -65,6 +62,6 @@ self.addEventListener('fetch',event=>{
   const request=event.request;
   if(request.method!=='GET')return;
   const url=new URL(request.url);
-  if(url.origin!==self.location.origin)return;
+  if(url.origin!==self.location.origin||url.pathname.startsWith(new URL('./planner/',self.registration.scope).pathname))return;
   event.respondWith(networkFirst(request,event));
 });
