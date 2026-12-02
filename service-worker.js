@@ -51,7 +51,7 @@ async function networkFirst(request,event){
     const cached=await cache.match(request);
     if(cached)return cached;
     if(request.mode==='navigate'){
-      const shell=await cache.match(new URL(request.url).pathname.includes('/planner/')?'./planner/index.html':'./index.html?v=5.0.0');
+      const shell=await cache.match('./index.html?v=5.0.0');
       if(shell)return shell;
     }
     return Response.error();
